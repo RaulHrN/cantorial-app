@@ -14,7 +14,8 @@ Use espaços para alinhar, não tabulação. As primeiras linhas podem trazer os
 | `Capotraste:`    | não         | `Capotraste: 2ª casa`, `Capotraste na 2ª casa`, `Capo: 2` |
 | `Tom:`           | não         | `Tom: G` (sem ela, o app descobre o tom pelos acordes) |
 
-A **letra** é obrigatória; os acordes são opcionais (uma letra sem acordes também é aceita).
+Além do artista, basta ter **letra ou acordes**: uma letra sem acordes é aceita, e um arranjo sem letra
+(seções, acordes separados por `|`, BPM) também.
 Se faltar título ou artista, o app usa o nome do arquivo: `Luiz Gonzaga - Asa Branca.txt`.
 
 ## ChordPro (.cho, .chopro, .pro) — `modelo-cifra.cho`
@@ -27,6 +28,7 @@ Os acordes ficam entre colchetes, antes da sílaba onde entram. O app os coloca 
 | `{title: ...}`       | não         | Título                      |
 | `{capo: 2}`          | não         | Casa do capotraste          |
 | `{key: G}`           | não         | Tom                         |
+| `{tempo: 72}`        | não         | Andamento (vira "72 BPM")   |
 | `{start_of_chorus}`  | não         | Início do refrão            |
 | `{comment: ...}`     | não         | Linha de texto (ex.: intro) |
 
