@@ -36,7 +36,7 @@ object Chords {
 
     private const val QUALITY = "(?:maj|min|dim|aug|sus|add|m|M|º|°|\\+|-|[0-9]|#|b|\\(|\\)|,|/(?=[0-9]))*"
     private val CHORD = Regex("^([A-G])([#b♯♭]?)($QUALITY)(?:/([A-G])([#b♯♭]?))?$")
-    private val BRACKET = Regex("\\[([^\\[\\]]+)]")
+    private val BRACKET = Regex("\\[([^\\[\\]]+)\\]")
     private val TOKEN = Regex("\\S+")
     private val LABEL = Regex("^\\s*[^\\s:]{1,24}(?: [^\\s:]{1,12})?:")
 

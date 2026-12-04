@@ -148,14 +148,16 @@ class CifraImportTest {
     }
 
     @Test
-    fun onlyLyricsAndArtistAreRequired() {
+    fun onlyArtistAndMusicAreRequired() {
         // Lyrics without chords, title or capo: fine.
         assertTrue(CifraImport.parse("Artista: Fulano\nUma letra sem acordes").single().ready)
         // No artist.
         assertEquals(listOf("Falta o artista"), CifraImport.parse("G  C\nletra").single().problems)
-        // Chords but no lyrics.
-        val chordsOnly = CifraImport.parse("Artista: X\nIntro: G  C  D\nRefrão:\nG  C  D").single()
-        assertEquals(listOf("Falta a letra"), chordsOnly.problems)
+        // Chords but no lyrics: an arrangement, also fine.
+        assertTrue(CifraImport.parse("Artista: X\nIntro: G  C  D\nRefrão:\nG | C | D").single().ready)
+        // Neither lyrics nor chords.
+        val empty = CifraImport.parse("Artista: X\nRefrão:\n(2x)").single()
+        assertEquals(listOf("Falta a letra ou os acordes"), empty.problems)
         assertFalse(CifraImport.hasLyrics("E|---0---2---3---|\nB|---1---1---1---|"))
         assertTrue(CifraImport.hasLyrics("[C]Parabéns pra vo[G]cê"))
         assertTrue(CifraImport.parse("   \n\n").isEmpty())

@@ -6,7 +6,8 @@ package com.raulhrn.vox.core
  * ChordPro files (.cho, .chopro, .pro, .crd: {title}, {artist}, {capo}, {key} and chords in
  * brackets inside the lyrics, which become chord lines above the lyrics).
  *
- * Only the lyrics and the artist are required; title, chords and capo are optional.
+ * Only the artist and the music itself are required: lyrics, chords or both. A sheet may be just
+ * an arrangement (sections, chords, BPM) without lyrics. Title and capo are optional.
  */
 object CifraImport {
     /** A sheet read from a file or pasted text, still to be checked and saved. */
@@ -20,14 +21,16 @@ object CifraImport {
         val problems: List<String>
             get() = buildList {
                 if (artist.isBlank()) add("Falta o artista")
-                if (!hasLyrics(text)) add("Falta a letra")
+                if (!hasMusic(text)) add("Falta a letra ou os acordes")
             }
 
         val ready: Boolean get() = problems.isEmpty()
     }
 
-    private val DIRECTIVE = Regex("^\\s*\\{\\s*([A-Za-z_]+)\\s*(?:[:\\s]\\s*(.*?))?\\s*}\\s*$")
-    private val INLINE = Regex("\\[([^\\[\\]]*)]")
+    // Android's regex engine (ICU) refuses a "}" or "]" that is not escaped, which Java accepts:
+    // that made the whole object fail to load and the app close. RegexPortabilityTest guards it.
+    private val DIRECTIVE = Regex("^\\s*\\{\\s*([A-Za-z_]+)\\s*(?:[:\\s]\\s*(.*?))?\\s*\\}\\s*$")
+    private val INLINE = Regex("\\[([^\\[\\]]*)\\]")
     private val TITLE = Regex("^\\s*(?:t[ií]tulo|m[uú]sica|title|nome)\\s*[:\\-–]\\s*(.+?)\\s*$", RegexOption.IGNORE_CASE)
     private val ARTIST = Regex(
         "^\\s*(?:artista|int[eé]rprete|cantor|cantora|banda|grupo|artist|by)\\s*[:\\-–]\\s*(.+?)\\s*$",
@@ -41,6 +44,7 @@ object CifraImport {
     private val DEGREE = Regex("^[b#♭♯]?[1-7](?:/[b#♭♯]?[1-7])?$")
     private val TAB = Regex("^\\s*[EADGBe]\\s*[|:]?[-0-9|hpbr/\\\\~x ]{6,}$")
     private val LETTER = Regex("\\p{L}")
+    private val BPM = Regex("\\bbpm\\b", RegexOption.IGNORE_CASE)
 
     /** Reads every sheet of [raw]; [fileName] fills in title and artist when the text has none. */
     fun parse(raw: String, fileName: String? = null): List<Draft> {
@@ -109,6 +113,7 @@ object CifraImport {
         var subtitle = ""
         var capo = 0
         var key = ""
+        var tempo = ""
         val lines = ArrayList<String>()
         var inTab = false
         for (line in text.split('\n')) {
@@ -122,6 +127,7 @@ object CifraImport {
                     "subtitle", "st", "su" -> subtitle = value
                     "capo" -> capo = value.filter { it.isDigit() }.take(2).toIntOrNull() ?: 0
                     "key" -> key = value
+                    "tempo" -> if (value.isNotEmpty()) tempo = value
                     "comment", "c", "ci", "comment_italic", "cb", "comment_box", "highlight" -> if (value.isNotEmpty()) lines.add(value)
                     "start_of_chorus", "soc" -> lines.add(if (value.isNotEmpty()) "$value:" else "Refrão:")
                     "start_of_verse", "sov" -> if (value.isNotEmpty()) lines.add("$value:")
@@ -144,6 +150,10 @@ object CifraImport {
             body.add("Tom: $key")
             body.add("")
         }
+        if (tempo.isNotEmpty() && lines.none { BPM.containsMatchIn(it) }) {
+            body.add(if (tempo.any { it.isLetter() }) tempo else "$tempo BPM")
+            body.add("")
+        }
         body.addAll(lines)
         return Draft(title, artist, capo.coerceIn(0, 12), tidy(body))
     }
@@ -155,6 +165,9 @@ object CifraImport {
     fun expandInline(line: String): List<String> {
         val matches = INLINE.findAll(line).filter { Chords.isChord(it.groupValues[1].trim()) }.toList()
         if (matches.isEmpty()) return listOf(line)
+        // Bar lines but no words between the chords ("[D] | [Bm] | [A]"): an arrangement line, kept as it is.
+        val rest = line.replace(INLINE, "")
+        if (rest.isNotBlank() && !hasLetters(rest)) return listOf(line.replace(INLINE) { it.groupValues[1].trim() }.trimEnd())
         val chords = StringBuilder()
         val lyric = StringBuilder()
         var pos = 0
@@ -244,6 +257,9 @@ object CifraImport {
             artist = d.artist.ifBlank { fileArtist },
         )
     }
+
+    /** Whether there is anything to play or sing: lyrics or at least one chord. */
+    fun hasMusic(text: String): Boolean = hasLyrics(text) || Chords.chords(text).isNotEmpty()
 
     /**
      * Whether the text has any lyrics: a line with words that is not a chord line, a section
