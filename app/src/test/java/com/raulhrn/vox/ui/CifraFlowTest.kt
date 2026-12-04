@@ -30,7 +30,7 @@ import java.io.File
  * by writing one, by picking files and by pasting text.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34])
+@Config(sdk = [35])
 class CifraFlowTest {
     @get:Rule
     val rule = createAndroidComposeRule<MainActivity>()

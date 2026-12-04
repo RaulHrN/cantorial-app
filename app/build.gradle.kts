@@ -86,7 +86,7 @@ kotlin {
     }
 }
 
-// Robolectric's Android 14 runtime comes through Gradle (and its cache) instead of being
+// Robolectric's Android 15 runtime comes through Gradle (and its cache) instead of being
 // downloaded by the tests themselves, which fails on CI machines.
 val robolectricRuntime: Configuration by configurations.creating
 val robolectricJars = layout.buildDirectory.dir("robolectric-jars")
@@ -121,5 +121,5 @@ dependencies {
     testImplementation("androidx.test:core-ktx:1.6.1")
     testImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("androidx.compose.ui:ui-test-junit4")
-    robolectricRuntime("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
+    robolectricRuntime("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
 }
