@@ -166,4 +166,21 @@ class CifraImportTest {
         assertEquals("C       G\nletra\n", CifraImport.normalize("\uFEFFC\tG  \r\nletra\r"))
         assertEquals("a b", CifraImport.normalize("a\u00A0b"))
     }
+
+    /** The templates in modelos/ that users copy must keep importing cleanly. */
+    @Test
+    fun templatesImport() {
+        var dir: java.io.File? = java.io.File("").absoluteFile
+        while (dir != null && !java.io.File(dir, "modelos").isDirectory) dir = dir.parentFile
+        val root = java.io.File(dir ?: return, "modelos")
+        for (name in listOf("modelo-cifra.txt", "modelo-cifra.cho")) {
+            val d = CifraImport.parse(java.io.File(root, name).readText(), name).single()
+            assertEquals(name, "Asa Branca", d.title)
+            assertEquals(name, "Luiz Gonzaga", d.artist)
+            assertEquals(name, 2, d.capo)
+            assertTrue(name, d.ready)
+            assertEquals(name, "G", Chords.keyName(Chords.keyOf(d.text)!!))
+            assertEquals(name, listOf("G=1", "D/F#=5/7", "Em=6", "C=4", "D7=5"), Degrees.summary(d.text, Chords.keyOf(d.text)!!))
+        }
+    }
 }
