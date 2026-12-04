@@ -64,6 +64,16 @@ Com uma conta paga do Apple Developer Program dá para assinar por um ano ou dis
   colchetes), **mude o tom** com um toque mantendo os acordes alinhados à letra, ajuste o tamanho do texto e
   monte **listas de apresentação**: ao abrir uma cifra pela lista, um botão grande no rodapé leva direto à
   próxima música, sem deixar a tela apagar.
+  - **Importar**: arquivos de texto (.txt) ou ChordPro (.cho, .chopro, .pro), texto colado ou compartilhado
+    de outro app (no iPhone, "Abrir com" no app Arquivos). Vários arquivos de uma vez. O app reconhece
+    título, artista, capotraste e tom ("Título:", "Artista:", "Capotraste na 2ª casa", "Tom: G" ou as
+    diretivas do ChordPro) e converte os acordes entre colchetes para a linha de cima da letra. Só a letra e o
+    artista são obrigatórios; título, acordes e capotraste são opcionais.
+  - **Graus**: toda cifra com acordes mostra o grau de cada acorde no tom, numa linha abaixo dos acordes
+    e num resumo (ex.: tom de G: C=4, D/F#=5/7). Os graus são calculados sozinhos e acompanham a mudança de
+    tom. Em tom menor seguem o campo harmônico menor (o acorde relativo maior é b3). Dá para ocultar no
+    botão "Graus".
+  - **Capotraste**: guardado com a cifra; a tela mostra a casa e o tom em que a música soa.
 - **Estudar**: textos curtos sobre respiração, apoio, registros, intervalos, campo harmônico, tipos de
   segunda voz, backing vocal, equilíbrio, combinações de vozes, saúde vocal e rotina de estudo.
 

@@ -41,6 +41,27 @@ targets:
         UIApplicationSupportsIndirectInputEvents: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        # "Abrir com Cantorial" for chord sheets in Files and other apps.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Cifra
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.plain-text
+              - com.raulhrn.cantorial.chordpro
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.raulhrn.cantorial.chordpro
+            UTTypeDescription: ChordPro
+            UTTypeConformsTo:
+              - public.plain-text
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - cho
+                - chopro
+                - chordpro
+                - pro
+                - crd
+        LSSupportsOpeningDocumentsInPlace: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.raulhrn.cantorial

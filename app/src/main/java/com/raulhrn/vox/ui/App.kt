@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -32,10 +33,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.raulhrn.vox.core.HarmonyMode
+import com.raulhrn.vox.data.IncomingImport
 import com.raulhrn.vox.core.VoiceType
 import com.raulhrn.vox.ui.screens.AddSongScreen
 import com.raulhrn.vox.ui.screens.BackingLabScreen
 import com.raulhrn.vox.ui.screens.CifraEditScreen
+import com.raulhrn.vox.ui.screens.CifraImportScreen
 import com.raulhrn.vox.ui.screens.CifraViewScreen
 import com.raulhrn.vox.ui.screens.CifrasScreen
 import com.raulhrn.vox.ui.screens.SetlistScreen
@@ -85,6 +88,9 @@ sealed interface Route {
     /** [setlist] and [index] are set while going through a setlist. */
     data class CifraView(val id: String, val setlist: String? = null, val index: Int = 0) : Route
     data class SetlistEdit(val id: String) : Route
+
+    /** [text] and [name]: something shared with the app, to start the import with. */
+    data class CifraImport(val text: String? = null, val name: String? = null) : Route
 }
 
 /** Minimal navigation: one tab plus a stack of pushed screens. */
@@ -112,6 +118,15 @@ class Nav {
 fun VoxApp() {
     val c = Vox.colors
     val nav = remember { Nav() }
+    // Text shared with the app, or a chord sheet file opened with it, goes to the import.
+    val incoming = IncomingImport.pending.value
+    LaunchedEffect(incoming) {
+        if (incoming != null) {
+            IncomingImport.pending.value = null
+            nav.tab = Tab.CIFRAS
+            nav.push(Route.CifraImport(incoming.text, incoming.name))
+        }
+    }
     BackHandler(enabled = nav.stack.isNotEmpty() || nav.tab != Tab.LIVE) {
         if (!nav.pop()) nav.tab = Tab.LIVE
     }
@@ -139,6 +154,7 @@ fun VoxApp() {
                         is Route.CifraEdit -> CifraEditScreen(nav, screen.id)
                         is Route.CifraView -> CifraViewScreen(nav, screen.id, screen.setlist, screen.index)
                         is Route.SetlistEdit -> SetlistScreen(nav, screen.id)
+                        is Route.CifraImport -> CifraImportScreen(nav, screen.text, screen.name)
                     }
                 }
             }

@@ -17,6 +17,7 @@ final class Prefs {
     private(set) var rangeMeasured: Bool
     private var storedLeadLevel: Float
     private var storedCifraSize: Float
+    private var storedDegrees: Bool
 
     private init() {
         let d = UserDefaults.standard
@@ -28,6 +29,7 @@ final class Prefs {
         rangeMeasured = d.bool(forKey: "measured")
         storedLeadLevel = d.object(forKey: "leadLevel") != nil ? d.float(forKey: "leadLevel") : .nan
         storedCifraSize = d.object(forKey: "cifraSize") != nil ? d.float(forKey: "cifraSize") : 15
+        storedDegrees = d.object(forKey: "degrees") != nil ? d.bool(forKey: "degrees") : true
         applyToEngine()
     }
 
@@ -74,6 +76,15 @@ final class Prefs {
         set {
             storedCifraSize = min(max(newValue, 11), 26)
             store.set(storedCifraSize, forKey: "cifraSize")
+        }
+    }
+
+    /// Whether chord sheets show the scale degree of each chord.
+    var showDegrees: Bool {
+        get { storedDegrees }
+        set {
+            storedDegrees = newValue
+            store.set(newValue, forKey: "degrees")
         }
     }
 

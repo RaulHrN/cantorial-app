@@ -9,14 +9,33 @@ public struct Cifra: Codable, Identifiable, Hashable {
     /// Semitones the sheet is shown above (+) or below (-) the key it was written in.
     public var transpose: Int
     public var createdAt: Date
+    /// Fret of the capo (0 = no capo). The chords are the shapes played with it.
+    public var capo: Int
 
-    public init(id: String, title: String, artist: String, text: String, transpose: Int = 0, createdAt: Date = Date()) {
+    public init(id: String, title: String, artist: String, text: String, transpose: Int = 0, createdAt: Date = Date(), capo: Int = 0) {
         self.id = id
         self.title = title
         self.artist = artist
         self.text = text
         self.transpose = transpose
         self.createdAt = createdAt
+        self.capo = capo
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, title, artist, text, transpose, createdAt, capo
+    }
+
+    /// Sheets saved before the capo existed have no "capo" key.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? "Sem título"
+        artist = try c.decodeIfPresent(String.self, forKey: .artist) ?? ""
+        text = try c.decodeIfPresent(String.self, forKey: .text) ?? ""
+        transpose = try c.decodeIfPresent(Int.self, forKey: .transpose) ?? 0
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        capo = min(max(try c.decodeIfPresent(Int.self, forKey: .capo) ?? 0, 0), 12)
     }
 }
 
@@ -220,6 +239,9 @@ public enum Chords {
     /// Character ranges of the chord symbols of a line made only of chords; empty for lyrics.
     public static func chordSpans(_ line: String) -> [Range<Int>] { chordSpans(Array(line)) }
 
+    /// Character ranges of chords written inside square brackets in a lyrics line.
+    public static func inlineSpans(_ line: String) -> [Range<Int>] { inlineSpans(Array(line)) }
+
     /// Every chord range of a line, whichever layout it uses.
     public static func spans(_ line: String) -> [Range<Int>] {
         let s = Array(line)
@@ -261,7 +283,7 @@ public enum Chords {
         return out
     }
 
-    private static func lines(_ text: String) -> [String] {
+    static func lines(_ text: String) -> [String] {
         text.components(separatedBy: "\n")
     }
 
@@ -275,10 +297,73 @@ public enum Chords {
         return nil
     }
 
-    /// Key of the sheet after moving it by `semitones`, guessed from its first chord.
+    private static let majorSteps = [0, 2, 4, 5, 7, 9, 11]
+    private static let minorSteps = [0, 2, 3, 5, 7, 8, 10]
+    /// Chord colours of the scale degrees: 0 major, 1 minor, 2 diminished.
+    private static let majorColours = [0, 1, 1, 0, 0, 1, 2]
+    private static let minorColours = [1, 2, 0, 1, 1, 0, 0]
+
+    private static func colour(_ quality: String) -> Int {
+        if quality.contains("dim") || quality.contains("º") || quality.contains("°") || quality.contains("m7(b5)") { return 2 }
+        return isMinor(quality) ? 1 : 0
+    }
+
+    /// All chords of the sheet, in order.
+    public static func chords(_ text: String) -> [String] {
+        var out: [String] = []
+        for line in lines(text) {
+            let s = Array(line)
+            let aligned = chordSpans(s)
+            for span in aligned.isEmpty ? inlineSpans(s) : aligned { out.append(String(s[span])) }
+        }
+        return out
+    }
+
+    private static func isTomLine(_ line: String) -> Bool {
+        let t = line.trimmingCharacters(in: .whitespaces).lowercased()
+        guard t.hasPrefix("tom") else { return false }
+        return t.dropFirst(3).trimmingCharacters(in: .whitespaces).hasPrefix(":")
+    }
+
+    /// Key of the sheet after moving it by `semitones`. A "Tom:" line decides; otherwise every key
+    /// is scored by how many chords belong to its harmonic field, with extra weight for a sheet
+    /// that starts or ends on the tonic. Mirrors Chords.keyOf of the Android app.
     public static func keyOf(_ text: String, _ semitones: Int = 0) -> Key? {
-        guard let first = firstChord(text), let p = parse(first) else { return nil }
-        return Key(floorMod(p.root + semitones, 12), isMinor(p.quality))
+        for line in lines(text) where isTomLine(line) {
+            let s = Array(line)
+            guard let span = chordSpans(s).first, let p = parse(String(s[span])) else { continue }
+            return Key(floorMod(p.root + semitones, 12), isMinor(p.quality))
+        }
+        let parsed = chords(text).compactMap { parse($0) }
+        guard let first = parsed.first, let last = parsed.last else { return nil }
+        var best: Key?
+        var bestScore = -1.0
+        for minor in [false, true] {
+            for tonic in 0..<12 {
+                let steps = minor ? minorSteps : majorSteps
+                let colours = minor ? minorColours : majorColours
+                var score = 0.0
+                for p in parsed {
+                    let interval = floorMod(p.root - tonic, 12)
+                    let c = colour(p.quality)
+                    if let degree = steps.firstIndex(of: interval) {
+                        score += 1
+                        if colours[degree] == c { score += 0.5 }
+                    } else if minor && interval == 7 && c == 0 {
+                        score += 1.5 // the major V of the harmonic minor
+                    }
+                }
+                let size = Double(parsed.count) * 0.05
+                if first.root == tonic && isMinor(first.quality) == minor { score += 2 + size }
+                if last.root == tonic && isMinor(last.quality) == minor { score += 1.5 + size }
+                if score > bestScore {
+                    bestScore = score
+                    best = Key(tonic, minor)
+                }
+            }
+        }
+        guard let k = best else { return nil }
+        return Key(floorMod(k.tonic + semitones, 12), k.minor)
     }
 
     /// Name of a key the way chord sheets write it: "G", "F#m", "Bb".
@@ -292,5 +377,57 @@ public enum Chords {
         if steps == 0 { return text }
         let flats = keyOf(text, steps)?.prefersFlats ?? false
         return lines(text).map { transposeLine($0, steps, flats: flats) }.joined(separator: "\n")
+    }
+}
+
+/// Scale degrees of chords (graus): the root, and the bass after a slash, counted from the tonic
+/// of the key over the major scale, with b and # for the notes outside it, as in Brazilian
+/// harmony books (in a minor key the relative major chord is b3). In G: C = 4, D/F# = 5/7.
+/// Mirrors Degrees of the Android app.
+public enum Degrees {
+    private static let label = ["1", "b2", "2", "b3", "3", "4", "#4", "5", "b6", "6", "b7", "7"]
+
+    private static func name(_ pc: Int, _ key: Key) -> String { label[floorMod(pc - key.tonic, 12)] }
+
+    /// Degree of `chord` in `key`, or nil when it is not a chord.
+    public static func of(_ chord: String, _ key: Key) -> String? {
+        guard let p = Chords.parse(chord) else { return nil }
+        return p.bass >= 0 ? name(p.root, key) + "/" + name(p.bass, key) : name(p.root, key)
+    }
+
+    /// The line of degrees to print under a line made only of chords, each degree starting in
+    /// the column of its chord; nil for any other line.
+    public static func lineFor(_ line: String, _ key: Key) -> String? {
+        let s = Array(line)
+        let spans = Chords.chordSpans(line)
+        if spans.isEmpty { return nil }
+        var out = ""
+        var length = 0
+        for span in spans {
+            guard let degree = of(String(s[span]), key) else { continue }
+            if length > 0 && length >= span.lowerBound {
+                out += " "
+                length += 1
+            }
+            while length < span.lowerBound {
+                out += " "
+                length += 1
+            }
+            out += degree
+            length += degree.count
+        }
+        return out
+    }
+
+    /// Every different chord of the sheet with its degree, in order of appearance: "C=4".
+    public static func summary(_ text: String, _ key: Key) -> [String] {
+        var seen: [String] = []
+        for chord in Chords.chords(text) {
+            if seen.count >= 40 { break }
+            guard let degree = of(chord, key) else { continue }
+            let item = chord + "=" + degree
+            if !seen.contains(item) { seen.append(item) }
+        }
+        return seen
     }
 }

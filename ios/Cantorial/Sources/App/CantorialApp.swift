@@ -78,6 +78,8 @@ enum Route: Hashable {
     /// Sheet id, plus the setlist and position while going through a setlist.
     case cifraView(String, String?, Int)
     case setlist(String)
+    /// Text shared with or opened in the app, to start the import with.
+    case cifraImport(String?, String?)
 }
 
 /// Minimal navigation: one tab plus a stack of pushed screens.
@@ -132,6 +134,12 @@ struct RootView: View {
             }
         }
         .environment(nav)
+        // A text or ChordPro file opened with the app ("Abrir com Cantorial") goes to the import.
+        .onOpenURL { url in
+            guard let file = SheetFiles.read(url) else { return }
+            nav.tab = .cifras
+            nav.push(.cifraImport(file.text, file.name))
+        }
     }
 
     @ViewBuilder
@@ -149,6 +157,7 @@ struct RootView: View {
         case let .cifraEdit(id): CifraEditScreen(id: id)
         case let .cifraView(id, setlist, index): CifraViewScreen(id: id, setlistId: setlist, index: index)
         case let .setlist(id): SetlistScreen(id: id)
+        case let .cifraImport(text, name): CifraImportScreen(sharedText: text, sharedName: name)
         }
     }
 }

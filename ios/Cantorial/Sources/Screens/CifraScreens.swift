@@ -7,6 +7,7 @@ private func cifraSubtitle(_ cifra: Cifra) -> String? {
     var parts: [String] = []
     if !cifra.artist.isEmpty { parts.append(cifra.artist) }
     if let key = Chords.keyOf(cifra.text, cifra.transpose) { parts.append("Tom " + Chords.keyName(key)) }
+    if cifra.capo > 0 { parts.append("Capo \(cifra.capo)") }
     return parts.isEmpty ? nil : parts.joined(separator: " · ")
 }
 
@@ -26,7 +27,8 @@ struct CifrasScreen: View {
                             .font(Typo.small)
                             .foregroundStyle(Palette.muted)
                             .padding(.top, 8)
-                        PillButton("Adicionar cifra", icon: "plus") { nav.push(.cifraEdit(nil)) }.padding(.top, 16)
+                        PillButton("Importar cifras", icon: "square.and.arrow.down") { nav.push(.cifraImport(nil, nil)) }.padding(.top, 16)
+                        PillButton("Escrever uma cifra", icon: "plus", primary: false) { nav.push(.cifraEdit(nil)) }.padding(.top, 8)
                     }
                 }
                 SectionTitle("Listas de apresentação")
@@ -51,7 +53,8 @@ struct CifrasScreen: View {
         }
         .navigationTitle("Cifras")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                IconButton(icon: "square.and.arrow.down", label: "Importar cifras") { nav.push(.cifraImport(nil, nil)) }
                 IconButton(icon: "plus", label: "Adicionar cifra") { nav.push(.cifraEdit(nil)) }
             }
         }
@@ -77,6 +80,7 @@ struct CifraEditScreen: View {
     @State var title = ""
     @State var artist = ""
     @State var text = ""
+    @State var capo = 0
     @State var loadedFields = false
     @State var confirmDelete = false
 
@@ -85,8 +89,8 @@ struct CifraEditScreen: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    field("Nome da música", $title)
-                    field("Artista (opcional)", $artist)
+                    field("Nome da música (opcional)", $title)
+                    field("Artista *", $artist)
                     TextEditor(text: $text)
                         .font(.system(size: 14, design: .monospaced))
                         .autocorrectionDisabled()
@@ -95,6 +99,7 @@ struct CifraEditScreen: View {
                         .frame(minHeight: 280)
                         .padding(10)
                         .background(Palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    CapoStepper(capo: $capo)
                     Text("Cole ou digite a cifra com os acordes na linha de cima da letra, como nos sites de cifras. Também funciona com os acordes entre colchetes no meio da letra: [C]Parabéns pra vo[G]cê.")
                         .font(Typo.small)
                         .foregroundStyle(Palette.muted)
@@ -105,7 +110,11 @@ struct CifraEditScreen: View {
                 }
                 .padding(.bottom, 16)
             }
-            PillButton("Salvar", enabled: !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) { save(existing) }
+            let problems = CifraImport.Draft(title: title, artist: artist, capo: capo, text: text).problems
+            if !problems.isEmpty && (!artist.isEmpty || !text.isEmpty) {
+                Text(problems.joined(separator: " · ")).font(Typo.small).foregroundStyle(Palette.bad).padding(.top, 8)
+            }
+            PillButton("Salvar", enabled: problems.isEmpty) { save(existing) }
                 .padding(.vertical, 12)
         }
         .padding(.horizontal, screenPadding)
@@ -132,6 +141,7 @@ struct CifraEditScreen: View {
                 title = existing.title
                 artist = existing.artist
                 text = existing.text
+                capo = existing.capo
             }
             loadedFields = true
         }
@@ -154,30 +164,74 @@ struct CifraEditScreen: View {
             artist: artist.trimmingCharacters(in: .whitespaces),
             text: body,
             transpose: existing?.transpose ?? 0,
-            createdAt: existing?.createdAt ?? Date()
+            createdAt: existing?.createdAt ?? Date(),
+            capo: capo
         )
         SheetStore.shared.upsert(cifra)
         if existing == nil { nav.replace(.cifraView(cifra.id, nil, 0)) } else { nav.pop() }
     }
 }
 
-/// The sheet as monospaced text with the chords picked out in the accent colour.
-private func highlight(_ text: String, size: CGFloat) -> AttributedString {
+/// The sheet as monospaced text with the chords picked out in the accent colour and, with `key`,
+/// the degree of each chord: a line of degrees under every chord line, and "=4" after chords
+/// written in brackets inside the lyrics.
+private func render(_ text: String, key: Key?, size: CGFloat) -> AttributedString {
     var out = AttributedString()
     let bold = Font.system(size: size, weight: .bold, design: .monospaced)
     let lines = text.components(separatedBy: "\n")
     for (n, line) in lines.enumerated() {
-        var a = AttributedString(line)
-        for span in Chords.spans(line) {
-            let lo = a.index(a.startIndex, offsetByCharacters: span.lowerBound)
-            let hi = a.index(a.startIndex, offsetByCharacters: span.upperBound)
-            a[lo..<hi].foregroundColor = Palette.accent
-            a[lo..<hi].font = bold
+        let aligned = Chords.chordSpans(line)
+        if !aligned.isEmpty || key == nil {
+            var a = AttributedString(line)
+            for span in Chords.spans(line) {
+                let lo = a.index(a.startIndex, offsetByCharacters: span.lowerBound)
+                let hi = a.index(a.startIndex, offsetByCharacters: span.upperBound)
+                a[lo..<hi].foregroundColor = Palette.accent
+                a[lo..<hi].font = bold
+            }
+            out.append(a)
+            if let key, let degrees = Degrees.lineFor(line, key), !degrees.isEmpty {
+                var d = AttributedString("\n" + degrees)
+                d.foregroundColor = Palette.muted
+                out.append(d)
+            }
+        } else if let key {
+            let s = Array(line)
+            var pos = 0
+            for span in Chords.inlineSpans(line) {
+                out.append(AttributedString(String(s[pos..<span.lowerBound])))
+                let name = String(s[span])
+                var chord = AttributedString(name)
+                chord.foregroundColor = Palette.accent
+                chord.font = bold
+                out.append(chord)
+                if let degree = Degrees.of(name, key) {
+                    var d = AttributedString("=" + degree)
+                    d.foregroundColor = Palette.muted
+                    out.append(d)
+                }
+                pos = span.upperBound
+            }
+            out.append(AttributedString(String(s[pos...])))
         }
-        out.append(a)
         if n < lines.count - 1 { out.append(AttributedString("\n")) }
     }
     return out
+}
+
+/// "Capotraste na 2ª casa" control: 0 to 12, 0 meaning no capo.
+struct CapoStepper: View {
+    @Binding var capo: Int
+
+    var body: some View {
+        StepperRow(
+            label: "Capotraste",
+            value: capo == 0 ? "Sem" : "\(capo)ª casa",
+            detail: "Opcional. Os acordes são as formas tocadas com ele.",
+            minus: { capo = max(0, capo - 1) },
+            plus: { capo = min(12, capo + 1) }
+        )
+    }
 }
 
 struct CifraViewScreen: View {
@@ -220,6 +274,8 @@ struct CifraViewScreen: View {
         let size = CGFloat(prefs.cifraSize)
         let key = Chords.keyOf(cifra.text, cifra.transpose)
         let original = Chords.keyOf(cifra.text)
+        let showDegrees = prefs.showDegrees
+        let shown = Chords.transpose(cifra.text, cifra.transpose)
         VStack(alignment: .leading, spacing: 0) {
             if !cifra.artist.isEmpty {
                 Text(cifra.artist).font(Typo.small).foregroundStyle(Palette.muted).padding(.bottom, 4)
@@ -248,15 +304,35 @@ struct CifraViewScreen: View {
                     .foregroundStyle(Palette.text)
                     .frame(width: 34)
                 RoundButton(icon: "plus", label: "Meio tom acima", size: 40, primary: false) { shift(cifra, 1) }
-                Chip(text: "A−", selected: false) { prefs.cifraSize -= 1 }.padding(.leading, 6)
+            }
+            HStack(spacing: 6) {
+                Chip(text: "Graus", selected: showDegrees) { prefs.showDegrees.toggle() }
+                Spacer()
+                Chip(text: "A−", selected: false) { prefs.cifraSize -= 1 }
                 Chip(text: "A+", selected: false) { prefs.cifraSize += 1 }
             }
-            .padding(.bottom, 8)
-            Rectangle().fill(Palette.line).frame(height: 0.5)
+            .padding(.vertical, 6)
+            if cifra.capo > 0 {
+                let sounding = key.map { Key(floorMod($0.tonic + cifra.capo, 12), $0.minor) }
+                Text("Capotraste na \(cifra.capo)ª casa" + (sounding.map { " · soa em " + Chords.keyName($0) } ?? ""))
+                    .font(Typo.small)
+                    .foregroundStyle(Palette.muted)
+                    .padding(.bottom, 4)
+            }
+            if showDegrees, let key {
+                let summary = Degrees.summary(shown, key)
+                if !summary.isEmpty {
+                    Text("Graus no tom de \(Chords.keyName(key)): " + summary.joined(separator: " · "))
+                        .font(Typo.small)
+                        .foregroundStyle(Palette.muted)
+                        .padding(.bottom, 4)
+                }
+            }
+            Rectangle().fill(Palette.line).frame(height: 0.5).padding(.top, 4)
 
             ScrollView(.vertical) {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    Text(highlight(Chords.transpose(cifra.text, cifra.transpose), size: size))
+                    Text(render(shown, key: showDegrees ? key : nil, size: size))
                         .font(.system(size: size, design: .monospaced))
                         .lineSpacing(size * 0.35)
                         .foregroundStyle(Palette.text)

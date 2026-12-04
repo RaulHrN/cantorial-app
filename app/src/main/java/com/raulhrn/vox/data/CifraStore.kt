@@ -45,6 +45,13 @@ object CifraStore {
 
     fun findSetlist(id: String): Setlist? = setlists.firstOrNull { it.id == id }
 
+    /** Saves several sheets at once (an import), newest first. */
+    fun addAll(list: List<Cifra>) {
+        if (list.isEmpty()) return
+        cifras.addAll(0, list)
+        save()
+    }
+
     fun upsert(cifra: Cifra) {
         val i = cifras.indexOfFirst { it.id == cifra.id }
         if (i >= 0) {
@@ -108,6 +115,7 @@ object CifraStore {
                     .put("artist", c.artist)
                     .put("text", c.text)
                     .put("transpose", c.transpose)
+                    .put("capo", c.capo)
                     .put("created", c.createdAt),
             )
         }
@@ -138,6 +146,7 @@ object CifraStore {
                     text = o.optString("text", ""),
                     transpose = o.optInt("transpose", 0),
                     createdAt = o.optLong("created", 0L),
+                    capo = o.optInt("capo", 0).coerceIn(0, 12),
                 ),
             )
         }

@@ -43,6 +43,13 @@ final class SheetStore {
 
     func findSetlist(_ id: String) -> Setlist? { setlists.first { $0.id == id } }
 
+    /// Saves several sheets at once (an import), newest first.
+    func addAll(_ list: [Cifra]) {
+        if list.isEmpty { return }
+        cifras.insert(contentsOf: list, at: 0)
+        save()
+    }
+
     func upsert(_ cifra: Cifra) {
         if let i = cifras.firstIndex(where: { $0.id == cifra.id }) {
             if cifras[i] == cifra { return }

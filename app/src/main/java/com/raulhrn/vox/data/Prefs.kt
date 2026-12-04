@@ -20,6 +20,7 @@ object Prefs {
     private val measuredState = mutableStateOf(false)
     private val leadLevelState = mutableFloatStateOf(Float.NaN)
     private val cifraSizeState = mutableFloatStateOf(15f)
+    private val degreesState = mutableStateOf(true)
 
     fun init(context: Context) {
         if (::sp.isInitialized) return
@@ -32,6 +33,7 @@ object Prefs {
         measuredState.value = sp.getBoolean("measured", false)
         leadLevelState.floatValue = sp.getFloat("leadLevel", Float.NaN)
         cifraSizeState.floatValue = sp.getFloat("cifraSize", 15f)
+        degreesState.value = sp.getBoolean("degrees", true)
         applyToEngine()
     }
 
@@ -90,6 +92,14 @@ object Prefs {
             val size = v.coerceIn(11f, 26f)
             cifraSizeState.floatValue = size
             sp.edit().putFloat("cifraSize", size).apply()
+        }
+
+    /** Whether chord sheets show the scale degree of each chord. */
+    var showDegrees: Boolean
+        get() = degreesState.value
+        set(v) {
+            degreesState.value = v
+            sp.edit().putBoolean("degrees", v).apply()
         }
 
     private fun applyToEngine() {

@@ -67,11 +67,18 @@ import com.raulhrn.vox.ui.VoxIcons
 import com.raulhrn.vox.ui.VoxType
 import com.raulhrn.vox.ui.fieldColors
 import java.util.UUID
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.text.withStyle
+import com.raulhrn.vox.core.CifraImport
+import com.raulhrn.vox.core.Degrees
+import com.raulhrn.vox.core.Key
+import com.raulhrn.vox.ui.Stepper
 
 /** "Artista · Tom G", with whatever is known. */
 private fun cifraSubtitle(cifra: Cifra): String {
     val key = Chords.keyOf(cifra.text, cifra.transpose)?.let { "Tom " + Chords.keyName(it) }
-    return listOfNotNull(cifra.artist.ifBlank { null }, key).joinToString(" · ")
+    val capo = if (cifra.capo > 0) "Capo ${cifra.capo}" else null
+    return listOfNotNull(cifra.artist.ifBlank { null }, key, capo).joinToString(" · ")
 }
 
 private fun countLabel(n: Int): String = if (n == 1) "1 cifra" else "$n cifras"
@@ -82,6 +89,7 @@ fun CifrasScreen(nav: Nav) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = ScreenPadding)) {
         item {
             Header("Cifras") {
+                IconBtn(VoxIcons.Import, "Importar cifras", { nav.push(Route.CifraImport()) })
                 IconBtn(VoxIcons.Add, "Adicionar cifra", { nav.push(Route.CifraEdit(null)) })
             }
         }
@@ -97,7 +105,9 @@ fun CifrasScreen(nav: Nav) {
                         color = c.muted,
                     )
                     Spacer(Modifier.height(16.dp))
-                    VoxButton("Adicionar cifra", { nav.push(Route.CifraEdit(null)) }, Modifier.fillMaxWidth(), icon = VoxIcons.Add)
+                    VoxButton("Importar cifras", { nav.push(Route.CifraImport()) }, Modifier.fillMaxWidth(), icon = VoxIcons.Import)
+                    Spacer(Modifier.height(8.dp))
+                    VoxButton("Escrever uma cifra", { nav.push(Route.CifraEdit(null)) }, Modifier.fillMaxWidth(), icon = VoxIcons.Add, primary = false)
                 }
             }
         }
@@ -137,7 +147,9 @@ fun CifraEditScreen(nav: Nav, id: String?) {
     var title by remember { mutableStateOf(existing?.title ?: "") }
     var artist by remember { mutableStateOf(existing?.artist ?: "") }
     var text by remember { mutableStateOf(existing?.text ?: "") }
+    var capo by remember { mutableIntStateOf(existing?.capo ?: 0) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val problems = remember(artist, text) { CifraImport.Draft(title, artist, capo, text).problems }
 
     fun save() {
         val cifra = Cifra(
@@ -147,6 +159,7 @@ fun CifraEditScreen(nav: Nav, id: String?) {
             text = text.trimEnd(),
             transpose = existing?.transpose ?: 0,
             createdAt = existing?.createdAt ?: System.currentTimeMillis(),
+            capo = capo,
         )
         CifraStore.upsert(cifra)
         if (existing == null) nav.replace(Route.CifraView(cifra.id)) else nav.pop()
@@ -176,7 +189,7 @@ fun CifraEditScreen(nav: Nav, id: String?) {
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
-                label = { Text("Nome da música") },
+                label = { Text("Nome da música (opcional)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 colors = fieldColors(),
@@ -185,7 +198,7 @@ fun CifraEditScreen(nav: Nav, id: String?) {
             OutlinedTextField(
                 value = artist,
                 onValueChange = { artist = it },
-                label = { Text("Artista (opcional)") },
+                label = { Text("Artista *") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 colors = fieldColors(),
@@ -194,13 +207,14 @@ fun CifraEditScreen(nav: Nav, id: String?) {
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
-                label = { Text("Cifra") },
+                label = { Text("Letra e acordes *") },
                 minLines = 12,
                 textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 20.sp),
                 modifier = Modifier.fillMaxWidth(),
                 colors = fieldColors(),
             )
-            Spacer(Modifier.height(8.dp))
+            CapoStepper(capo) { capo = it }
+            Spacer(Modifier.height(4.dp))
             Text(
                 "Cole ou digite a cifra com os acordes na linha de cima da letra, como nos sites de cifras. " +
                     "Também funciona com os acordes entre colchetes no meio da letra: [C]Parabéns pra vo[G]cê.",
@@ -220,7 +234,10 @@ fun CifraEditScreen(nav: Nav, id: String?) {
             )
             Spacer(Modifier.height(8.dp))
         }
-        VoxButton("Salvar", { save() }, Modifier.fillMaxWidth(), enabled = text.isNotBlank())
+        if (problems.isNotEmpty() && (artist.isNotEmpty() || text.isNotEmpty())) {
+            Text(problems.joinToString(" · "), style = VoxType.small, color = c.bad, modifier = Modifier.padding(bottom = 6.dp))
+        }
+        VoxButton("Salvar", { save() }, Modifier.fillMaxWidth(), enabled = problems.isEmpty())
         Spacer(Modifier.height(12.dp))
     }
 }
@@ -236,16 +253,51 @@ private const val EXAMPLE =
         "C       G7      C\n" +
         "Muitos anos de vida"
 
-/** The sheet as monospaced text with the chords picked out in [chord] colour. */
-private fun highlight(text: String, chord: Color): AnnotatedString = buildAnnotatedString {
-    val style = SpanStyle(color = chord, fontWeight = FontWeight.Bold)
-    var start = 0
-    for (line in text.split('\n')) {
-        append(line)
-        for (span in Chords.spans(line)) addStyle(style, start + span.first, start + span.last + 1)
-        append('\n')
-        start += line.length + 1
+/**
+ * The sheet as monospaced text with the chords picked out in [chord] colour and, with [key],
+ * the degree of each chord in [degree] colour: a line of degrees under every chord line, and
+ * "=4" after chords written in brackets inside the lyrics.
+ */
+private fun render(text: String, key: Key?, chord: Color, degree: Color): AnnotatedString = buildAnnotatedString {
+    val chordStyle = SpanStyle(color = chord, fontWeight = FontWeight.Bold)
+    val degreeStyle = SpanStyle(color = degree)
+    val lines = text.split('\n')
+    for ((n, line) in lines.withIndex()) {
+        val aligned = Chords.chordSpans(line)
+        if (aligned.isNotEmpty() || key == null) {
+            val start = length
+            append(line)
+            for (span in Chords.spans(line)) addStyle(chordStyle, start + span.first, start + span.last + 1)
+            val degrees = if (key != null) Degrees.lineFor(line, key) else null
+            if (!degrees.isNullOrEmpty()) {
+                append('\n')
+                withStyle(degreeStyle) { append(degrees) }
+            }
+        } else {
+            var pos = 0
+            for (span in Chords.inlineSpans(line)) {
+                append(line.substring(pos, span.first))
+                val name = line.substring(span.first, span.last + 1)
+                withStyle(chordStyle) { append(name) }
+                if (key != null) Degrees.of(name, key)?.let { withStyle(degreeStyle) { append("=$it") } }
+                pos = span.last + 1
+            }
+            append(line.substring(pos))
+        }
+        if (n < lines.lastIndex) append('\n')
     }
+}
+
+/** "Capotraste na 2ª casa" control: 0 to 12, 0 meaning no capo. */
+@Composable
+private fun CapoStepper(capo: Int, onChange: (Int) -> Unit) {
+    Stepper(
+        "Capotraste",
+        if (capo == 0) "Sem" else "${capo}ª casa",
+        { onChange((capo - 1).coerceAtLeast(0)) },
+        { onChange((capo + 1).coerceAtMost(12)) },
+        detail = "Opcional. Os acordes são as formas tocadas com ele.",
+    )
 }
 
 @Composable
@@ -276,6 +328,7 @@ fun CifraViewScreen(nav: Nav, id: String, setlistId: String?, index: Int) {
         }
 
         val original = remember(cifra.text) { Chords.keyOf(cifra.text) }
+        val showDegrees = Prefs.showDegrees
         val key = remember(cifra.text, cifra.transpose) { Chords.keyOf(cifra.text, cifra.transpose) }
         fun shift(by: Int) = CifraStore.upsert(cifra.copy(transpose = (cifra.transpose + by) % 12))
 
@@ -303,15 +356,40 @@ fun CifraViewScreen(nav: Nav, id: String, setlistId: String?, index: Int) {
                 modifier = Modifier.width(40.dp),
             )
             RoundButton(VoxIcons.Add, "Meio tom acima", { shift(1) }, size = 40.dp, primary = false)
-            Spacer(Modifier.width(12.dp))
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Chip("Graus", showDegrees, { Prefs.showDegrees = !showDegrees })
+            Spacer(Modifier.weight(1f))
             Chip("A−", false, { Prefs.cifraSize -= 1f })
             Spacer(Modifier.width(6.dp))
             Chip("A+", false, { Prefs.cifraSize += 1f })
         }
+        if (cifra.capo > 0) {
+            val sounding = key?.let { Key(Math.floorMod(it.tonic + cifra.capo, 12), it.minor) }
+            Text(
+                "Capotraste na ${cifra.capo}ª casa" + (sounding?.let { " · soa em ${Chords.keyName(it)}" } ?: ""),
+                style = VoxType.small,
+                color = c.muted,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        if (showDegrees && key != null) {
+            val summary = remember(cifra.text, cifra.transpose) { Degrees.summary(Chords.transpose(cifra.text, cifra.transpose), key) }
+            if (summary.isNotEmpty()) {
+                Text(
+                    "Graus no tom de ${Chords.keyName(key)}: " + summary.joinToString(" · "),
+                    style = VoxType.small,
+                    color = c.muted,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
         Spacer(Modifier.height(8.dp))
         Hairline()
 
-        val shown = remember(cifra.text, cifra.transpose, c.accent) { highlight(Chords.transpose(cifra.text, cifra.transpose), c.accent) }
+        val shown = remember(cifra.text, cifra.transpose, c.accent, c.muted, showDegrees) {
+            render(Chords.transpose(cifra.text, cifra.transpose), if (showDegrees) key else null, c.accent, c.muted)
+        }
         val size = Prefs.cifraSize
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState())) {
             Text(

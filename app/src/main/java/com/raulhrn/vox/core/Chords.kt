@@ -9,6 +9,8 @@ data class Cifra(
     /** Semitones the sheet is shown above (+) or below (-) the key it was written in. */
     val transpose: Int = 0,
     val createdAt: Long = 0L,
+    /** Fret of the capo (0 = no capo). The chords are the shapes played with it. */
+    val capo: Int = 0,
 )
 
 /** An ordered list of chord sheets for a performance. */
@@ -165,10 +167,70 @@ object Chords {
         return null
     }
 
-    /** Key of the sheet after moving it by [semitones], guessed from its first chord. */
+    private val TOM = Regex("^\\s*tom\\s*:", RegexOption.IGNORE_CASE)
+    private val MAJOR_STEPS = intArrayOf(0, 2, 4, 5, 7, 9, 11)
+    private val MINOR_STEPS = intArrayOf(0, 2, 3, 5, 7, 8, 10)
+
+    /** Chord colours of the scale degrees: 0 major, 1 minor, 2 diminished. */
+    private val MAJOR_COLOURS = intArrayOf(0, 1, 1, 0, 0, 1, 2)
+    private val MINOR_COLOURS = intArrayOf(1, 2, 0, 1, 1, 0, 0)
+
+    private fun colour(quality: String): Int = when {
+        quality.contains("dim") || quality.contains('º') || quality.contains('°') || quality.contains("m7(b5)") -> 2
+        isMinor(quality) -> 1
+        else -> 0
+    }
+
+    /** All chords of the sheet, in order. */
+    fun chords(text: String): List<String> {
+        val out = ArrayList<String>()
+        for (line in text.lineSequence()) for (span in spans(line)) out.add(line.substring(span.first, span.last + 1))
+        return out
+    }
+
+    /**
+     * Key of the sheet after moving it by [semitones]. A "Tom:" line decides; otherwise every key
+     * is scored by how many chords belong to its harmonic field, with extra weight for a sheet
+     * that starts or ends on the tonic.
+     */
     fun keyOf(text: String, semitones: Int = 0): Key? {
-        val p = parse(firstChord(text) ?: return null) ?: return null
-        return Key(Math.floorMod(p.root + semitones, 12), isMinor(p.quality))
+        for (line in text.lineSequence()) {
+            if (!TOM.containsMatchIn(line)) continue
+            val span = spans(line).firstOrNull() ?: continue
+            val p = parse(line.substring(span.first, span.last + 1)) ?: continue
+            return Key(Math.floorMod(p.root + semitones, 12), isMinor(p.quality))
+        }
+        val parsed = chords(text).mapNotNull { parse(it) }
+        if (parsed.isEmpty()) return null
+        val first = parsed.first()
+        val last = parsed.last()
+        var best: Key? = null
+        var bestScore = -1.0
+        for (minor in listOf(false, true)) {
+            for (tonic in 0 until 12) {
+                val steps = if (minor) MINOR_STEPS else MAJOR_STEPS
+                val colours = if (minor) MINOR_COLOURS else MAJOR_COLOURS
+                var score = 0.0
+                for (p in parsed) {
+                    val degree = steps.indexOf(Math.floorMod(p.root - tonic, 12))
+                    val c = colour(p.quality)
+                    if (degree >= 0) {
+                        score += 1.0
+                        if (colours[degree] == c) score += 0.5
+                    } else if (minor && Math.floorMod(p.root - tonic, 12) == 7 && c == 0) {
+                        score += 1.5 // the major V of the harmonic minor
+                    }
+                }
+                if (first.root == tonic && isMinor(first.quality) == minor) score += 2.0 + parsed.size * 0.05
+                if (last.root == tonic && isMinor(last.quality) == minor) score += 1.5 + parsed.size * 0.05
+                if (score > bestScore) {
+                    bestScore = score
+                    best = Key(tonic, minor)
+                }
+            }
+        }
+        val k = best ?: return null
+        return Key(Math.floorMod(k.tonic + semitones, 12), k.minor)
     }
 
     /** Name of a key the way chord sheets write it: "G", "F#m", "Bb". */
@@ -182,3 +244,49 @@ object Chords {
         return text.lineSequence().joinToString("\n") { transposeLine(it, steps, flats) }
     }
 }
+
+/**
+ * Scale degrees of chords (graus): the root, and the bass after a slash, counted from the tonic
+ * of the key over the major scale, with b and # for the notes outside it, as in Brazilian
+ * harmony books (in a minor key the relative major chord is b3). In G: C = 4, D/F# = 5/7.
+ */
+object Degrees {
+    private val LABEL = arrayOf("1", "b2", "2", "b3", "3", "4", "#4", "5", "b6", "6", "b7", "7")
+
+    private fun label(pc: Int, key: Key): String = LABEL[Math.floorMod(pc - key.tonic, 12)]
+
+    /** Degree of [chord] in [key], or null when it is not a chord. */
+    fun of(chord: String, key: Key): String? {
+        val p = Chords.parse(chord) ?: return null
+        return if (p.bass >= 0) label(p.root, key) + "/" + label(p.bass, key) else label(p.root, key)
+    }
+
+    /**
+     * The line of degrees to print under a line made only of chords, each degree starting in the
+     * column of its chord; null for any other line.
+     */
+    fun lineFor(line: String, key: Key): String? {
+        val spans = Chords.chordSpans(line)
+        if (spans.isEmpty()) return null
+        val out = StringBuilder()
+        for (span in spans) {
+            val degree = of(line.substring(span.first, span.last + 1), key) ?: continue
+            if (out.isNotEmpty() && out.length >= span.first) out.append(' ')
+            while (out.length < span.first) out.append(' ')
+            out.append(degree)
+        }
+        return out.toString()
+    }
+
+    /** Every different chord of the sheet with its degree, in order of appearance: "C=4". */
+    fun summary(text: String, key: Key): List<String> {
+        val seen = LinkedHashSet<String>()
+        for (chord in Chords.chords(text)) {
+            if (seen.size >= 40) break
+            val degree = of(chord, key) ?: continue
+            seen.add("$chord=$degree")
+        }
+        return seen.toList()
+    }
+}
+
