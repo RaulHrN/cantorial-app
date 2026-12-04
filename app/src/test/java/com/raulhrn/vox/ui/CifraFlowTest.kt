@@ -34,7 +34,8 @@ import java.io.File
  * by writing one, by picking files and by pasting text.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [35])
+// A common phone screen, so the layout is the one people see.
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
 class CifraFlowTest {
     @get:Rule(order = 1)
     val rule = createAndroidComposeRule<MainActivity>()
@@ -83,7 +84,7 @@ class CifraFlowTest {
         shadowOf(rule.activity).receiveResult(started.intent, Activity.RESULT_OK, data)
         rule.waitForIdle()
 
-        rule.onNodeWithText("${files.size} cifras encontradas").performScrollTo().assertExists()
+        rule.onNodeWithText("${files.size} CIFRAS ENCONTRADAS").performScrollTo().assertExists()
         rule.onNodeWithText("Importar ${files.size} cifras").assertIsEnabled().performClick()
         rule.waitForIdle()
 
@@ -100,7 +101,7 @@ class CifraFlowTest {
         rule.onNodeWithText("Cole aqui a cifra").performTextInput(
             "Título: Meia Noite\nArtista: fhop music\nTom: Bm\n\nVerso:\nBm | G | Em\n\nRefrão:\nG | D | Em7 | G | A",
         )
-        rule.onNodeWithText("Ler o texto").performClick()
+        rule.onNodeWithText("Ler o texto").performScrollTo().performClick()
         rule.onNodeWithText("Importar cifra").assertIsEnabled().performClick()
         rule.waitForIdle()
 

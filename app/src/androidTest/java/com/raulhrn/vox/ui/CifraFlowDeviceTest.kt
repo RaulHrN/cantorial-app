@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.raulhrn.vox.MainActivity
@@ -48,7 +49,7 @@ class CifraFlowDeviceTest {
         rule.onNodeWithText("Cole aqui a cifra").performTextInput(
             "Título: Meia Noite\nArtista: fhop music\nTom: Bm\n\nVerso:\nBm | G | Em\n\nRefrão:\nG | D | Em7 | G | A",
         )
-        rule.onNodeWithText("Ler o texto").performClick()
+        rule.onNodeWithText("Ler o texto").performScrollTo().performClick()
         rule.onNodeWithText("Importar cifra").assertIsEnabled().performClick()
         rule.waitForIdle()
         rule.onNodeWithText("TOM").assertExists()
