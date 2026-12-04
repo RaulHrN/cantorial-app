@@ -86,6 +86,20 @@ kotlin {
     }
 }
 
+// Robolectric's Android 14 runtime comes through Gradle (and its cache) instead of being
+// downloaded by the tests themselves, which fails on CI machines.
+val robolectricRuntime: Configuration by configurations.creating
+val robolectricJars = layout.buildDirectory.dir("robolectric-jars")
+val copyRobolectricJars by tasks.registering(Copy::class) {
+    from(robolectricRuntime)
+    into(robolectricJars)
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(copyRobolectricJars)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", robolectricJars.get().asFile.absolutePath)
+}
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
@@ -101,4 +115,5 @@ dependencies {
     testImplementation("androidx.test:core-ktx:1.6.1")
     testImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("androidx.compose.ui:ui-test-junit4")
+    robolectricRuntime("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
 }
