@@ -100,7 +100,7 @@ tasks.withType<Test>().configureEach {
     systemProperty("robolectric.dependency.dir", robolectricJars.get().asFile.absolutePath)
     // A failing test shows its whole stack trace in the CI log.
     testLogging {
-        events("failed")
+        events("failed", "standard_out")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         showStackTraces = true
     }

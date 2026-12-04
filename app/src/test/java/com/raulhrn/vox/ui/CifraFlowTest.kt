@@ -9,6 +9,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -20,6 +22,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -32,8 +36,16 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35])
 class CifraFlowTest {
-    @get:Rule
+    @get:Rule(order = 1)
     val rule = createAndroidComposeRule<MainActivity>()
+
+    /** When a step fails, the screen as it was goes to the test log. */
+    @get:Rule(order = 2)
+    val screenOnFailure = object : TestWatcher() {
+        override fun failed(e: Throwable?, description: Description?) {
+            runCatching { println(rule.onRoot().printToString(maxDepth = 30)) }
+        }
+    }
 
     @Before
     fun openCifras() {
