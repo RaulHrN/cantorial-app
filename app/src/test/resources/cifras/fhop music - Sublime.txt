@@ -1,0 +1,49 @@
+Título: Sublime
+Artista: fhop music
+Tom: D
+
+Louvor CGZS · ACAMP 2K26 · Sábado (05/12), manhã
+Versão original em D · 125 BPM · Piano: Felt + Felt
+
+Intro:
+D | Bm | A | G
+
+Verso:
+D | Bm | A | G | D
+Bm | A | G | A | D/F#
+Bm | A
+
+Refrão:
+G7M | A | D/F# | Bm | A
+G7M | A | D/F# | Bm | A | G
+
+Verso 2:
+D | Bm7 | A | G | D
+Bm7 | A | G | A | D/F#
+Bm | A
+
+Refrão 2x:
+G7M | A | D/F# | Bm | A
+G7M | A | D/F# | Bm | A
+
+Solo 2x:
+G | A | D/F# | Bm | A
+
+Ponte 2x:
+Em | D | A | Em | D | A
+Em | D | A | Em | D | A
+
+Refrão:
+G | A | D/F# | Bm | A
+G | A | D/F# | Bm | A
+
+Ponte 2x:
+Em | D | A | Em | D | A
+Em | D/F# | A | Em | D/F# | A
+
+Refrão final 2x:
+G | A/G | D/F# | Bm | A
+G | A/G | D/F# | Bm | A
+
+Final:
+G

@@ -69,6 +69,11 @@ android {
         includeInBundle = false
     }
 
+    testOptions {
+        // Robolectric runs the real screens on the JVM; it needs the merged resources and manifest.
+        unitTests.isIncludeAndroidResources = true
+    }
+
     lint {
         checkReleaseBuilds = false
         abortOnError = false
@@ -91,4 +96,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
 
     testImplementation("junit:junit:4.13.2")
+    // UI tests of whole flows (add a chord sheet, import files) run on the JVM with Robolectric.
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core-ktx:1.6.1")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
 }
