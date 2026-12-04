@@ -27,8 +27,10 @@ object CifraImport {
         val ready: Boolean get() = problems.isEmpty()
     }
 
-    private val DIRECTIVE = Regex("^\\s*\\{\\s*([A-Za-z_]+)\\s*(?:[:\\s]\\s*(.*?))?\\s*}\\s*$")
-    private val INLINE = Regex("\\[([^\\[\\]]*)]")
+    // Android's regex engine (ICU) refuses a "}" or "]" that is not escaped, which Java accepts:
+    // that made the whole object fail to load and the app close. RegexPortabilityTest guards it.
+    private val DIRECTIVE = Regex("^\\s*\\{\\s*([A-Za-z_]+)\\s*(?:[:\\s]\\s*(.*?))?\\s*\\}\\s*$")
+    private val INLINE = Regex("\\[([^\\[\\]]*)\\]")
     private val TITLE = Regex("^\\s*(?:t[ií]tulo|m[uú]sica|title|nome)\\s*[:\\-–]\\s*(.+?)\\s*$", RegexOption.IGNORE_CASE)
     private val ARTIST = Regex(
         "^\\s*(?:artista|int[eé]rprete|cantor|cantora|banda|grupo|artist|by)\\s*[:\\-–]\\s*(.+?)\\s*$",
