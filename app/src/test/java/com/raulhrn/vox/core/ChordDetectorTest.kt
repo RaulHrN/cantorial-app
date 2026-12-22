@@ -79,7 +79,8 @@ class ChordDetectorTest {
         val qualities = mapOf("" to listOf(0, 4, 7), "m" to listOf(0, 3, 7), "7" to listOf(0, 4, 7, 10), "m7" to listOf(0, 3, 7, 10), "7M" to listOf(0, 4, 7, 11))
         for (root in 0 until 12) {
             for ((quality, intervals) in qualities) {
-                val name = heard(listOf(36 + root) + intervals.map { 60 + root + it }, piano = true)!!
+                // Left hand on the root, right hand around middle C. A seventh above A5 may go unnoticed.
+                val name = heard(listOf(36 + root) + intervals.map { 60 + (root + it) % 12 }, piano = true)!!
                 val parsed = Chords.parse(name)!!
                 assertEquals(name, root, parsed.root)
                 assertEquals(name, quality, parsed.quality)

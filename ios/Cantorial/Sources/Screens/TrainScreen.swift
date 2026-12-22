@@ -185,7 +185,7 @@ struct SettingsScreen: View {
                 PillButton("Medir com o teste de extensão", primary: false) { nav.push(.rangeTest) }.padding(.top, 8)
 
                 SectionTitle("Sobre")
-                Text("Cantorial: afinador vocal, exercícios, segunda voz e backing vocal. Tudo roda no seu iPhone: o app não usa a internet e o som do microfone nunca é gravado nem enviado.")
+                Text("Cantorial: afinador vocal, exercícios, segunda voz, backing vocal, cifras e acordes. Tudo roda no seu iPhone: o app não usa a internet e o som do microfone nunca é gravado nem enviado.")
                     .font(Typo.small)
                     .foregroundStyle(Palette.muted)
             }

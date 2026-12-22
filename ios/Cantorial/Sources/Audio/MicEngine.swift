@@ -15,6 +15,8 @@ final class MicEngine {
     static let window = 1024
     static let hop = 512
     static let capacity = 1024
+    /// Recent audio kept for `latest(_:)`, in samples.
+    private static let historySize = 32768
     private static let minClarity: Float = 0.72
 
     /// Smoothed MIDI pitch per frame, NaN when silent or unpitched.
@@ -24,6 +26,8 @@ final class MicEngine {
     /// Host time in nanoseconds when each frame was captured.
     let timeNs: UnsafeMutablePointer<Int64>
     private let frameCount: UnsafeMutablePointer<Int64>
+    private let history: UnsafeMutablePointer<Float>
+    private let written: UnsafeMutablePointer<Int64>
 
     /// Rate of the analysed signal after decimation.
     private(set) var analysisRate: Float = 22050
@@ -49,6 +53,10 @@ final class MicEngine {
         timeNs.initialize(repeating: 0, count: n)
         frameCount = .allocate(capacity: 1)
         frameCount.initialize(to: 0)
+        history = .allocate(capacity: MicEngine.historySize)
+        history.initialize(repeating: 0, count: MicEngine.historySize)
+        written = .allocate(capacity: 1)
+        written.initialize(to: 0)
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             guard let self, self.users > 0 else { return }
@@ -82,6 +90,21 @@ final class MicEngine {
     func latestLevel() -> Float {
         let f = frames
         return f == 0 ? -100 : levelDb[index(f - 1)]
+    }
+
+    /// The latest `count` samples (at `analysisRate`) for analyses that need more than one window,
+    /// such as recognising chords. Nil while there is not enough audio yet.
+    func latest(_ count: Int) -> [Float]? {
+        let end = cantorial_load_acquire(written)
+        guard end >= Int64(count) else { return nil }
+        let from = end - Int64(count)
+        return (0..<count).map { history[Int((from + Int64($0)) % Int64(MicEngine.historySize))] }
+    }
+
+    fileprivate func remember(_ samples: UnsafePointer<Float>, _ count: Int) {
+        let at = cantorial_load_acquire(written)
+        for i in 0..<count { history[Int((at + Int64(i)) % Int64(MicEngine.historySize))] = samples[i] }
+        cantorial_store_release(written, at + Int64(count))
     }
 
     func acquire() {
@@ -206,6 +229,7 @@ final class MicEngine {
         }
 
         private func analyse(_ ns: Int64) {
+            owner.remember(UnsafePointer(window + MicEngine.window - MicEngine.hop), MicEngine.hop)
             let hz = detector.detect(UnsafePointer(window))
             let rms = detector.rms
             let db: Float = rms > 1e-7 ? 20 * log10(rms) : -140

@@ -148,11 +148,13 @@ struct SpeakerWarning: View {
 
 /// Shows `content` only once microphone access is granted; otherwise explains and asks.
 struct MicGate<Content: View>: View {
+    let title: String
     @ViewBuilder var content: Content
     @State var permission = AVAudioApplication.shared.recordPermission
     @Environment(\.scenePhase) var scenePhase
 
-    init(@ViewBuilder content: () -> Content) {
+    init(title: String = "Preciso ouvir sua voz", @ViewBuilder content: () -> Content) {
+        self.title = title
         self.content = content()
     }
 
@@ -164,7 +166,7 @@ struct MicGate<Content: View>: View {
                 VStack(spacing: 0) {
                     Spacer()
                     Image(systemName: "mic.fill").font(.system(size: 36)).foregroundStyle(Palette.accent)
-                    Text("Preciso ouvir sua voz").font(Typo.heading).foregroundStyle(Palette.text).padding(.top, 16)
+                    Text(title).font(Typo.heading).foregroundStyle(Palette.text).padding(.top, 16)
                     Text("O som é analisado no próprio iPhone e nunca é gravado nem enviado para a internet.")
                         .font(Typo.small)
                         .foregroundStyle(Palette.muted)
