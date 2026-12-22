@@ -51,6 +51,10 @@ object VoxIcons {
     val Chords = icon(
         "M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z",
     )
+    val Fretboard = icon(
+        "M4 3h16v3H4z M4 6h1.5v15H4z M11.25 6h1.5v15h-1.5z M18.5 6H20v15h-1.5z M5.5 12.25h13v1.5h-13z M5.5 19.5h13V21h-13z " +
+            "M8.4 7.4a2 2 0 1 0 0 4a2 2 0 1 0 0-4z M15.6 14.6a2 2 0 1 0 0 4a2 2 0 1 0 0-4z",
+    )
     val Study = icon(
         "M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z",
     )

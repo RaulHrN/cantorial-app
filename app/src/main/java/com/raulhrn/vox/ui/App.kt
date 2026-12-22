@@ -37,6 +37,7 @@ import com.raulhrn.vox.data.IncomingImport
 import com.raulhrn.vox.core.VoiceType
 import com.raulhrn.vox.ui.screens.AddSongScreen
 import com.raulhrn.vox.ui.screens.BackingLabScreen
+import com.raulhrn.vox.ui.screens.ChordsScreen
 import com.raulhrn.vox.ui.screens.CifraEditScreen
 import com.raulhrn.vox.ui.screens.CifraImportScreen
 import com.raulhrn.vox.ui.screens.CifraViewScreen
@@ -58,6 +59,7 @@ enum class Tab(val label: String) {
     LIVE("Ouvir"),
     TRAIN("Treinar"),
     SONGS("Músicas"),
+    CHORDS("Acordes"),
     CIFRAS("Cifras"),
     STUDY("Estudar"),
 }
@@ -66,6 +68,7 @@ private fun Tab.icon(): ImageVector = when (this) {
     Tab.LIVE -> VoxIcons.Listen
     Tab.TRAIN -> VoxIcons.Train
     Tab.SONGS -> VoxIcons.Songs
+    Tab.CHORDS -> VoxIcons.Fretboard
     Tab.CIFRAS -> VoxIcons.Chords
     Tab.STUDY -> VoxIcons.Study
 }
@@ -97,6 +100,10 @@ sealed interface Route {
 class Nav {
     var tab by mutableStateOf(Tab.LIVE)
     val stack = mutableStateListOf<Route>()
+
+    /** Acordes tab: listening (true) or the fretboard, and the shape drawn on it (low string first). */
+    var chordListening by mutableStateOf(true)
+    val frets = mutableStateListOf(0, 0, 0, 0, 0, 0)
 
     fun push(route: Route) {
         stack.add(route)
@@ -140,6 +147,7 @@ fun VoxApp() {
                         Tab.LIVE -> LiveScreen(nav)
                         Tab.TRAIN -> TrainScreen(nav)
                         Tab.SONGS -> SongsScreen(nav)
+                        Tab.CHORDS -> ChordsScreen(nav)
                         Tab.CIFRAS -> CifrasScreen(nav)
                         Tab.STUDY -> StudyScreen(nav)
                         is Route.Exercise -> ExerciseScreen(nav, screen.id, screen.lead)

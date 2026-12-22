@@ -32,6 +32,8 @@ object MicEngine {
     const val LATENCY_MS = WINDOW * 500f / ANALYSIS_RATE
 
     const val CAPACITY = 1024
+    /** Recent audio kept for [copyLatest], in samples (a power of two). */
+    private const val HISTORY = 32768
     private const val MIN_CLARITY = 0.72f
 
     /** Smoothed MIDI pitch per frame, NaN when silent or unpitched. */
@@ -42,6 +44,11 @@ object MicEngine {
 
     /** System.nanoTime() when each frame was captured. */
     val timeNs = LongArray(CAPACITY)
+
+    private val history = FloatArray(HISTORY)
+
+    @Volatile
+    private var written = 0L
 
     /** Number of frames written so far. Frame f lives at index [index] (f). */
     @Volatile
@@ -73,6 +80,24 @@ object MicEngine {
     fun latestLevel(): Float {
         val f = frames
         return if (f == 0L) -100f else levelDb[index(f - 1)]
+    }
+
+    /**
+     * Copies the latest [dest].size samples (at [ANALYSIS_RATE]) for analyses that need more than
+     * one window, such as recognising chords. False while there is not enough audio yet.
+     */
+    fun copyLatest(dest: FloatArray): Boolean {
+        val end = written
+        if (end < dest.size) return false
+        val from = end - dest.size
+        for (i in dest.indices) dest[i] = history[((from + i) and (HISTORY - 1L)).toInt()]
+        return true
+    }
+
+    private fun remember(window: FloatArray, from: Int) {
+        var at = written
+        for (i in from until window.size) history[(at++ and (HISTORY - 1L)).toInt()] = window[i]
+        written = at // volatile write publishes the samples to readers
     }
 
     val active: Boolean
@@ -170,6 +195,8 @@ object MicEngine {
                         window[j++] = highPass.process((raw[i] + raw[i + 1]) * scale)
                         i += 2
                     }
+
+                    remember(window, WINDOW - HOP)
 
                     val hz = detector.detect(window)
                     val rms = detector.rms

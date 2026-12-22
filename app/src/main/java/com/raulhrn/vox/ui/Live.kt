@@ -111,7 +111,7 @@ fun MicActive(enabled: Boolean = true) {
 
 /** Shows [content] only once microphone permission is granted; otherwise explains and asks. */
 @Composable
-fun MicGate(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun MicGate(modifier: Modifier = Modifier, title: String = "Preciso ouvir sua voz", content: @Composable () -> Unit) {
     val context = LocalContext.current
     fun check() = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     var granted by remember { mutableStateOf(check()) }
@@ -140,7 +140,7 @@ fun MicGate(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     ) {
         Icon(VoxIcons.Mic, null, tint = c.accent, modifier = Modifier.size(40.dp))
         Spacer(Modifier.height(16.dp))
-        Text("Preciso ouvir sua voz", style = VoxType.heading, color = c.text)
+        Text(title, style = VoxType.heading, color = c.text)
         Spacer(Modifier.height(8.dp))
         Text(
             "O som é analisado no próprio celular e nunca é gravado nem enviado para a internet.",
