@@ -64,4 +64,18 @@ crashed "ao receber a cifra compartilhada"
 tap "Importar cifra"
 crashed "ao importar a cifra compartilhada"
 
+echo "== Acordes: escuta e braço do violão"
+adb shell input keyevent KEYCODE_BACK; sleep 1
+tap "Acordes"
+sleep 3
+crashed "ao ouvir acordes"
+tap "Calculadora"
+tap "Corda 5, casa 3"
+tap "Corda 4, casa 2"
+tap "Corda 2, casa 1"
+crashed "ao desenhar um acorde"
+tap "Ouvir acorde"
+sleep 2
+crashed "ao tocar o acorde"
+
 echo "Nenhum fechamento do app."
