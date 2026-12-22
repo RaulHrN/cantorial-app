@@ -19,7 +19,7 @@ ainda se chamava Vox.
 ## iPhone (iOS 17 ou mais novo)
 
 Cada envio também gera o app para iPhone (`.github/workflows/ios.yml`), publicado nas
-[releases](../../releases) com a etiqueta `ios-v1.3.N`, arquivo **Cantorial-ios.ipa**.
+[releases](../../releases) com a etiqueta `ios-v1.2.N`, arquivo **Cantorial-ios.ipa**.
 
 A Apple só deixa instalar apps fora da App Store se eles forem assinados com uma conta Apple. O IPA sai sem
 assinatura, então a instalação é feita por uma ferramenta que assina com o seu Apple ID:
@@ -60,7 +60,7 @@ Com uma conta paga do Apple Developer Program dá para assinar por um ano ou dis
     afinação ao vivo e medidor de equilíbrio do backing;
   - correção manual das notas da melodia, inclusive apagar de uma vez uma frase que era instrumental;
   - aviso quando a música toca no alto-falante sem fones, porque aí o microfone também ouve os instrumentos.
-- **Acordes**: para quem toca violão ou teclado.
+- **Acordes** (só no Android): para quem toca violão ou teclado.
   - **Reconhecer**: toque um acorde perto do celular e o app mostra o nome (C, Am7, D/F#, G7M, Bm7(b5)…), as
     notas e a sequência dos últimos acordes. Funciona com violão (aço ou nylon) e teclado sem precisar
     escolher o instrumento. Tudo é calculado no próprio celular: o espectro é separado em notas

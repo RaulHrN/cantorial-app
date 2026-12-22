@@ -11,7 +11,7 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.3.0"
+    MARKETING_VERSION: "1.2.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:
   Cantorial:
@@ -34,7 +34,7 @@ targets:
         LSApplicationCategoryType: public.app-category.music
         ITSAppUsesNonExemptEncryption: false
         NSMicrophoneUsageDescription: >-
-          O Cantorial ouve a sua voz e o seu instrumento para mostrar as notas, a afinação e os acordes. O som é analisado no
+          O Cantorial ouve a sua voz para mostrar as notas e a afinação. O som é analisado no
           próprio iPhone e nunca é gravado nem enviado.
         UILaunchScreen:
           UIColorName: LaunchBackground

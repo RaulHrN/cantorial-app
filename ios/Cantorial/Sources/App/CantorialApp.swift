@@ -39,14 +39,13 @@ struct CantorialApp: App {
 }
 
 enum AppTab: CaseIterable {
-    case live, train, songs, chords, cifras, study
+    case live, train, songs, cifras, study
 
     var label: String {
         switch self {
         case .live: return "Ouvir"
         case .train: return "Treinar"
         case .songs: return "Músicas"
-        case .chords: return "Acordes"
         case .cifras: return "Cifras"
         case .study: return "Estudar"
         }
@@ -57,7 +56,6 @@ enum AppTab: CaseIterable {
         case .live: return "waveform"
         case .train: return "figure.mind.and.body"
         case .songs: return "music.note.list"
-        case .chords: return "guitars"
         case .cifras: return "music.quarternote.3"
         case .study: return "book"
         }
@@ -90,10 +88,6 @@ final class Nav {
     var tab: AppTab = .live
     var path: [Route] = []
 
-    /// Acordes tab: listening or the fretboard, and the shape drawn on it (low string first).
-    var chordListening = true
-    var frets = [Int](repeating: 0, count: Guitar.strings)
-
     func push(_ route: Route) { path.append(route) }
 
     func pop() {
@@ -119,7 +113,6 @@ struct RootView: View {
                     case .live: LiveScreen()
                     case .train: TrainScreen()
                     case .songs: SongsScreen()
-                    case .chords: ChordsScreen()
                     case .cifras: CifrasScreen()
                     case .study: StudyScreen()
                     }
